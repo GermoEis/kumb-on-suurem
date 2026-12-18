@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="et">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+<title>Kumb on suurem? — kiire võrdlusmäng</title>
+<meta name="description" content="Arva, kumb on suurem, kiirem või kõrgem. Hoia seeriat elus ja õpi iga vooruga üks uus fakt." />
+<meta name="theme-color" content="#0f172a" />
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#273549;
+    --text:#f8fafc; --muted:#94a3b8;
+    --good:#22c55e; --bad:#ef4444; --accent:#f59e0b; --accent2:#38bdf8;
+    --radius:22px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:radial-gradient(120% 90% at 50% 0%, #1e3a5f 0%, var(--bg) 55%);
+    color:var(--text); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    display:flex; flex-direction:column; overflow:hidden;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 16px 6px; gap:10px;
+  }
+  .logo{font-weight:900; font-size:20px; letter-spacing:.2px;}
+  .logo span{color:var(--accent);}
+  .hud{display:flex; align-items:center; gap:12px; font-weight:800;}
+  .streak{color:var(--accent); font-size:18px; min-width:64px; text-align:right;}
+  .lives{font-size:16px; letter-spacing:2px;}
+  .timerwrap{height:6px; margin:6px 16px 0; background:rgba(255,255,255,.08); border-radius:99px; overflow:hidden;}
+  .timer{height:100%; width:100%; background:linear-gradient(90deg,var(--accent2),var(--accent)); border-radius:99px; transition:width .1s linear;}
+  .question{
+    text-align:center; font-size:clamp(20px,5.6vw,28px); font-weight:900;
+    padding:12px 16px 4px; min-height:64px; display:flex; align-items:center; justify-content:center;
+  }
+  .cat{text-align:center; color:var(--muted); font-weight:700; font-size:13px; text-transform:uppercase; letter-spacing:1.5px; padding-bottom:8px;}
+  main{flex:1; display:flex; flex-direction:column; gap:12px; padding:6px 16px 16px; position:relative;}
+  .card{
+    flex:1; border:none; cursor:pointer; color:var(--text); text-align:center;
+    background:linear-gradient(160deg,var(--panel2),var(--panel));
+    border-radius:var(--radius); padding:16px 14px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
+    box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+    transition:transform .12s ease, background .2s ease, opacity .2s ease;
+    font-family:inherit; width:100%;
+  }
+  .card:active{transform:scale(.985);}
+  .card .emoji{font-size:clamp(44px,13vw,72px); line-height:1; filter:drop-shadow(0 6px 14px rgba(0,0,0,.4));}
+  .card .name{font-size:clamp(22px,6.4vw,32px); font-weight:900; line-height:1.15;}
+  .card .value{font-size:clamp(20px,6vw,30px); font-weight:900; color:var(--accent2); min-height:36px; opacity:0; transform:translateY(4px); transition:opacity .25s ease, transform .25s ease;}
+  .card.revealed .value{opacity:1; transform:none;}
+  .card.correct{background:linear-gradient(160deg,#166534,#14532d); box-shadow:0 10px 30px rgba(34,197,94,.25);}
+  .card.wrong{background:linear-gradient(160deg,#7f1d1d,#450a0a); opacity:.85;}
+  .card.dim{opacity:.55;}
+  .vs{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:56px; height:56px; border-radius:50%;
+    background:var(--accent); color:#111827; font-weight:1000; font-size:18px;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 8px 22px rgba(0,0,0,.45); z-index:2; border:4px solid var(--bg);
+  }
+  .fact{
+    text-align:center; color:var(--muted); font-weight:600; font-size:15px;
+    min-height:44px; padding:0 20px 10px; display:flex; align-items:center; justify-content:center;
+  }
+  .fact b{color:var(--text);}
+  .overlay{
+    position:fixed; inset:0; background:rgba(2,6,23,.88); backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center; padding:20px; z-index:10;
+  }
+  .sheet{
+    background:linear-gradient(170deg,#1e293b,#0f172a); border:1px solid rgba(255,255,255,.08);
+    border-radius:26px; padding:28px 22px; max-width:420px; width:100%; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);
+  }
+  .sheet h1{margin:0 0 6px; font-size:30px; font-weight:1000;}
+  .sheet h1 span{color:var(--accent);}
+  .sheet p{color:var(--muted); font-weight:600; line-height:1.5; margin:8px 0;}
+  .bigscore{font-size:64px; font-weight:1000; color:var(--accent); line-height:1; margin:10px 0 2px;}
+  .btn{
+    display:block; width:100%; border:none; cursor:pointer; margin-top:14px;
+    background:linear-gradient(90deg,var(--accent),#f97316); color:#111827;
+    font-weight:1000; font-size:19px; padding:16px; border-radius:16px; font-family:inherit;
+    box-shadow:0 10px 26px rgba(245,158,11,.3);
+  }
+  .btn:active{transform:scale(.98);}
+  .btn.ghost{background:rgba(255,255,255,.08); color:var(--text); box-shadow:none;}
+  .hidden{display:none !important;}
+  .pop{animation:pop .35s ease;}
+  @keyframes pop{0%{transform:scale(.92);}60%{transform:scale(1.04);}100%{transform:scale(1);}}
+  .shake{animation:shake .35s ease;}
+  @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-7px);}75%{transform:translateX(7px);}}
+  .confetti{position:fixed; width:10px; height:14px; top:-20px; z-index:20; pointer-events:none; border-radius:2px;}
+  footer{text-align:center; color:#475569; font-size:12px; padding:0 16px 12px; font-weight:600;}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Kumb on <span>suurem?</span></div>
+  <div class="hud">
+    <div class="lives" id="lives">❤️❤️❤️</div>
+    <div class="streak" id="streak">🔥 0</div>
+  </div>
+</header>
+<div class="timerwrap"><div class="timer" id="timer"></div></div>
+<div class="question" id="question">Valmis?</div>
+<div class="cat" id="cat"></div>
+<main>
+  <button class="card" id="cardA" aria-label="Valik A">
+    <div class="emoji" id="emojiA">❓</div>
+    <div class="name" id="nameA">—</div>
+    <div class="value" id="valueA"></div>
+  </button>
+  <div class="vs">VS</div>
+  <button class="card" id="cardB" aria-label="Valik B">
+    <div class="emoji" id="emojiB">❓</div>
+    <div class="name" id="nameB">—</div>
+    <div class="value" id="valueB"></div>
+  </button>
+</main>
+<div class="fact" id="fact">Puuduta seda, mis on suurem. Iga õige vastus kasvatab seeriat!</div>
+<footer>Rekord: <span id="best">0</span> · Andmed on ligikaudsed</footer>
+
+<div class="overlay" id="startOverlay">
+  <div class="sheet">
+    <h1>Kumb on <span>suurem?</span></h1>
+    <p>Ekraanil on kaks asja — puuduta seda, mis on <b>suurem, kiirem või kõrgem</b>. Sul on 3 elu ja iga vooruga vähem aega. Iga vastuse järel näed õiget arvu — nii õpid iga mänguga midagi uut.</p>
+    <button class="btn" id="startBtn">Alusta mängu ▶</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endOverlay">
+  <div class="sheet">
+    <h1>Mäng läbi!</h1>
+    <div class="bigscore" id="finalScore">0</div>
+    <p id="finalText">Seeria pikkus</p>
+    <p id="bestText"></p>
+    <button class="btn" id="againBtn">Mängi uuesti 🔁</button>
+    <button class="btn ghost" id="shareBtn">Jaga tulemust 📤</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Andmed: iga kategooria: küsimus, ühik, suund (1 = suurem võidab, -1 = väiksem/varasem võidab), asjad */
+const CATS = [
+  { q:"Kummas linnas elab rohkem inimesi?", cat:"Eesti linnad", unit:"elanikku", dir:1, items:[
+    ["Tallinn",457572,"🏙️"],["Tartu",97759,"🎓"],["Narva",53360,"🏭"],["Pärnu",41520,"🏖️"],
+    ["Kohtla-Järve",33434,"⛏️"],["Viljandi",17255,"🏰"],["Maardu",16000,"🚢"],["Rakvere",15695,"🐂"],
+    ["Kuressaare",13276,"⛵"],["Sillamäe",12989,"⚓"],["Põlva",5458,"🌲"],["Tapa",5428,"🚂"],
+    ["Tõrva",2740,"🌳"],["Narva-Jõesuu",2644,"🌊"],["Räpina",2173,"🌼"]
+  ]},
+  { q:"Kumb on kiirem?", cat:"Loomade kiirus", unit:"km/h", dir:1, items:[
+    ["Pistrik (sukeldudes)",389,"🦅"],["Gepard",100,"🐆"],["Hobune",88,"🐴"],["Lõvi",80,"🦁"],
+    ["Jänes",70,"🐰"],["Usain Bolt (joostes)",45,"🏃"],["Elevant",40,"🐘"],["Koer",30,"🐶"],
+    ["Kass",48,"🐱"],["Kilpkonn",1,"🐢"],["Tigu",0.05,"🐌"]
+  ]},
+  { q:"Kumb on kõrgem?", cat:"Ehitised", unit:"m", dir:1, items:[
+    ["Burj Khalifa",828,"🏙️"],["Merdeka 118",679,"🌆"],["Tokyo Skytree",634,"🗼"],["Shanghai Tower",632,"🏢"],
+    ["CN Tower",553,"📡"],["Empire State Building",443,"🌃"],["Eiffeli torn",330,"🗼"],["Tallinna teletorn",314,"📺"],
+    ["Vabadussammas (New York)",93,"🗽"],["Pisa torn",57,"🏛️"]
+  ]},
+  { q:"Kumb mägi on kõrgem?", cat:"Mäed", unit:"m", dir:1, items:[
+    ["Mount Everest",8849,"🏔️"],["K2",8611,"⛰️"],["Aconcagua",6961,"🏔️"],["Denali",6190,"🏔️"],
+    ["Kilimanjaro",5895,"🌋"],["Elbrus",5642,"🏔️"],["Mont Blanc",4808,"🏔️"],["Matterhorn",4478,"⛰️"],
+    ["Fuji",3776,"🗻"],["Suur Munamägi",318,"🇪🇪"]
+  ]},
+  { q:"Kumb riik on pindalalt suurem?", cat:"Riikide pindala", unit:"km²", dir:1, items:[
+    ["Venemaa",17098242,"🌍"],["Kanada",9984670,"🍁"],["USA",9833517,"🦅"],["Hiina",9596961,"🐼"],
+    ["Brasiilia",8515767,"🌴"],["Austraalia",7692024,"🦘"],["India",3287263,"🛕"],["Ukraina",603500,"🌻"],
+    ["Prantsusmaa",551695,"🥐"],["Hispaania",505990,"🌞"],["Rootsi",450295,"🌲"],["Norra",385207,"⛷️"],
+    ["Saksamaa",357588,"🥨"],["Soome",338424,"🦌"],["Poola",312696,"🦬"],["Itaalia",301340,"🍕"],
+    ["Island",103000,"🌋"],["Leedu",65300,"🏀"],["Läti",64589,"🎶"],["Eesti",45339,"🇪🇪"],
+    ["Taani",43094,"🚲"],["Monaco",2,"🎰"],["Vatikan",0.49,"⛪"]
+  ]},
+  { q:"Kumb jõgi on pikem?", cat:"Jõed", unit:"km", dir:1, items:[
+    ["Niilus",6650,"🌊"],["Amazonas",6400,"🌴"],["Jangtse",6300,"🐉"],["Mississippi",3730,"🛶"],
+    ["Volga",3530,"🚢"],["Doonau",2850,"🎻"],["Võhandu",162,"🇪🇪"],["Pärnu jõgi",144,"🏖️"],
+    ["Kasari",112,"🌾"],["Emajõgi",101,"🎓"],["Jägala",97,"💦"],["Narva jõgi",77,"🏭"]
+  ]},
+  { q:"Kumb on raskem?", cat:"Kaal", unit:"kg", dir:1, items:[
+    ["Sinivaal",150000,"🐋"],["Aafrika elevant",6000,"🐘"],["Keskmine auto",1500,"🚗"],["Hobune",500,"🐴"],
+    ["Lõvi",190,"🦁"],["Inimene",70,"🧍"],["Labrador",30,"🐕"],["Kass",4.5,"🐱"],
+    ["Kana",2,"🐔"],["Õun",0.18,"🍎"]
+  ]},
+  { q:"Kumb leiutati varem?", cat:"Leiutised", unit:"aasta", dir:-1, items:[
+    ["Trükipress",1440,"📚"],["Jalgratas",1817,"🚲"],["Fotoaparaat",1839,"📷"],["Telefon",1876,"☎️"],
+    ["Elektripirn",1879,"💡"],["Auto",1885,"🚗"],["Raadio",1895,"📻"],["Lennuk",1903,"✈️"],
+    ["Televiisor",1927,"📺"],["Penitsilliin",1928,"💊"],["WWW (veeb)",1989,"🌐"],["iPhone",2007,"📱"]
+  ]},
+  { q:"Kumb planeet on suurem?", cat:"Planeedid (läbimõõt)", unit:"km", dir:1, items:[
+    ["Jupiter",139820,"🪐"],["Saturn",116460,"🪐"],["Uraan",50724,"🔵"],["Neptuun",49244,"🔷"],
+    ["Maa",12742,"🌍"],["Veenus",12104,"🟠"],["Marss",6779,"🔴"],["Merkuur",4879,"⚪"],["Kuu",3474,"🌙"]
+  ]}
+];
+
+const $ = id => document.getElementById(id);
+const els = { q:$("question"), cat:$("cat"), streak:$("streak"), lives:$("lives"), timer:$("timer"),
+  fact:$("fact"), best:$("best"), cardA:$("cardA"), cardB:$("cardB"),
+  emojiA:$("emojiA"), emojiB:$("emojiB"), nameA:$("nameA"), nameB:$("nameB"),
+  valueA:$("valueA"), valueB:$("valueB"), start:$("startOverlay"), end:$("endOverlay"),
+  finalScore:$("finalScore"), finalText:$("finalText"), bestText:$("bestText") };
+
+let streak=0, lives=3, best=+(localStorage.getItem("kumb-best")||0), current=null, locked=true;
+let timerId=null, timeLeft=0, roundTime=7000, lastPair="";
+els.best.textContent = best;
+
+const fmt = n => n.toLocaleString("et-EE",{maximumFractionDigits:2});
+const rnd = a => a[Math.floor(Math.random()*a.length)];
+
+function pickPair(){
+  for(let tries=0; tries<40; tries++){
+    const c = rnd(CATS);
+    const a = rnd(c.items); let b = rnd(c.items);
+    if(a===b) continue;
+    const key = c.cat+a[0]+b[0];
+    if(key===lastPair) continue;
+    const ratio = Math.max(a[1],b[1]) / Math.max(Math.min(a[1],b[1]), 0.0001);
+    /* Alguses lihtsamad paarid, seeria kasvades lähemad */
+    const minRatio = streak < 4 ? 1.35 : streak < 9 ? 1.15 : 1.03;
+    if(ratio < minRatio && tries < 25) continue;
+    lastPair = key;
+    const flip = Math.random() < 0.5;
+    return { c, top: flip?b:a, bottom: flip?a:b };
+  }
+  const c = CATS[0]; return { c, top:c.items[0], bottom:c.items[1] };
+}
+
+function winnerOf(p){
+  const t=p.top[1], b=p.bottom[1];
+  if(t===b) return null;
+  return (p.c.dir===1 ? t>b : t<b) ? "top" : "bottom";
+}
+
+function setCard(which, item, c){
+  const e = which==="top" ? els.emojiA : els.emojiB;
+  const n = which==="top" ? els.nameA : els.nameB;
+  const v = which==="top" ? els.valueA : els.valueB;
+  e.textContent = item[2]; n.textContent = item[0];
+  v.textContent = c.unit==="aasta" ? item[1] + ". aasta" : fmt(item[1]) + " " + c.unit;
+}
+
+function newRound(){
+  current = pickPair();
+  locked = false;
+  els.q.textContent = current.c.q;
+  els.cat.textContent = current.c.cat;
+  setCard("top", current.top, current.c);
+  setCard("bottom", current.bottom, current.c);
+  els.cardA.className = "card"; els.cardB.className = "card";
+  els.fact.textContent = "Puuduta seda, mis on suurem!";
+  roundTime = Math.max(3200, 7000 - streak*220);
+  startTimer();
+}
+
+function startTimer(){
+  stopTimer();
+  timeLeft = roundTime;
+  const t0 = performance.now();
+  timerId = setInterval(()=>{
+    timeLeft = roundTime - (performance.now()-t0);
+    els.timer.style.width = Math.max(0, timeLeft/roundTime*100) + "%";
+    if(timeLeft<=0){ stopTimer(); answer(null); }
+  }, 50);
+}
+function stopTimer(){ if(timerId){ clearInterval(timerId); timerId=null; } }
+
+function updateHud(){
+  els.streak.textContent = "🔥 " + streak;
+  els.lives.textContent = "❤️".repeat(Math.max(0,lives)) + "🖤".repeat(3-Math.max(0,lives));
+  els.best.textContent = best;
+}
+
+function confetti(){
+  const colors=["#f59e0b","#38bdf8","#22c55e","#f472b6","#f8fafc"];
+  for(let i=0;i<26;i++){
+    const d=document.createElement("div"); d.className="confetti";
+    d.style.left = Math.random()*100+"vw";
+    d.style.background = rnd(colors);
+    d.style.transform = "rotate("+(Math.random()*360)+"deg)";
+    document.body.appendChild(d);
+    d.animate([{transform:"translateY(0) rotate(0deg)",opacity:1},
+               {transform:"translateY(105vh) rotate("+(360+Math.random()*360)+"deg)",opacity:.7}],
+              {duration:1200+Math.random()*900, easing:"cubic-bezier(.2,.7,.3,1)"}).onfinish=()=>d.remove();
+  }
+}
+
+function answer(choice){
+  if(locked || !current) return;
+  locked = true; stopTimer();
+  const win = winnerOf(current);
+  const winCard = win==="top" ? els.cardA : els.cardB;
+  const loseCard = win==="top" ? els.cardB : els.cardA;
+  els.cardA.classList.add("revealed"); els.cardB.classList.add("revealed");
+  winCard.classList.add("correct"); loseCard.classList.add("dim");
+  const c = current.c;
+  const winItem = win==="top" ? current.top : current.bottom;
+  const winVal = c.unit==="aasta" ? winItem[1]+". aasta" : fmt(winItem[1])+" "+c.unit;
+  const correct = choice===win;
+  if(correct){
+    streak++;
+    if(streak>best){ best=streak; localStorage.setItem("kumb-best", best); }
+    winCard.classList.add("pop");
+    els.fact.innerHTML = "Õige! <b>"+winItem[0]+"</b>: "+winVal+". Seeria: "+streak+" 🔥";
+    if(navigator.vibrate) navigator.vibrate(30);
+    if(streak%5===0) confetti();
+  } else {
+    lives--;
+    if(choice){ (choice==="top"?els.cardA:els.cardB).classList.add("wrong","shake"); }
+    els.fact.innerHTML = (choice? "Vale! " : "Aeg läbi! ") + "Õige oli <b>"+winItem[0]+"</b>: "+winVal+".";
+    if(navigator.vibrate) navigator.vibrate([60,40,60]);
+  }
+  updateHud();
+  setTimeout(()=>{ lives<=0 ? gameOver() : newRound(); }, 1500);
+}
+
+function gameOver(){
+  els.finalScore.textContent = streak;
+  els.finalText.textContent = streak===1 ? "õige vastus järjest" : "õiget vastust järjest";
+  els.bestText.textContent = "Sinu rekord: " + best + (streak>=best && streak>0 ? " — uus rekord! 🎉" : "");
+  els.end.classList.remove("hidden");
+}
+
+function startGame(){
+  streak=0; lives=3; lastPair="";
+  updateHud();
+  els.start.classList.add("hidden");
+  els.end.classList.add("hidden");
+  newRound();
+}
+
+els.cardA.addEventListener("click", ()=>answer("top"));
+els.cardB.addEventListener("click", ()=>answer("bottom"));
+$("startBtn").addEventListener("click", startGame);
+$("againBtn").addEventListener("click", startGame);
+$("shareBtn").addEventListener("click", async ()=>{
+  const text = "Sain mängus „Kumb on suurem?“ seeriaks "+streak+"! Löö üle: "+location.href;
+  if(navigator.share){ try{ await navigator.share({title:"Kumb on suurem?", text, url:location.href}); }catch(e){} }
+  else { try{ await navigator.clipboard.writeText(text); $("shareBtn").textContent="Kopeeritud! ✅"; }catch(e){} }
+});
+updateHud();
+</script>
+</body>
+</html>
