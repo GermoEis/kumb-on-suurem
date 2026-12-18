@@ -155,7 +155,8 @@ const CATS = [
   ]},
   { q:"Kumb on kiirem?", cat:"Loomade kiirus", unit:"km/h", dir:1, items:[
     ["Pistrik (sukeldudes)",389,"🦅"],["Gepard",100,"🐆"],["Hobune",88,"🐴"],["Lõvi",80,"🦁"],
-    ["Jänes",70,"🐰"],["Usain Bolt (joostes)",45,"🏃"],["Elevant",40,"🐘"],["Koer",30,"🐶"],
+    ["Jänes",70,"🐰"],["Seepra",65,"🦓"],["Hunt",60,"🐺"],["Hirv",58,"🦌"],["Pruunkaru",56,"🐻"],
+    ["Usain Bolt (joostes)",45,"🏃"],["Elevant",40,"🐘"],["Koer",30,"🐶"],
     ["Kass",48,"🐱"],["Kilpkonn",1,"🐢"],["Tigu",0.05,"🐌"]
   ]},
   { q:"Kumb on kõrgem?", cat:"Ehitised", unit:"m", dir:1, items:[
@@ -183,7 +184,8 @@ const CATS = [
   ]},
   { q:"Kumb on raskem?", cat:"Kaal", unit:"kg", dir:1, items:[
     ["Sinivaal",150000,"🐋"],["Aafrika elevant",6000,"🐘"],["Keskmine auto",1500,"🚗"],["Hobune",500,"🐴"],
-    ["Lõvi",190,"🦁"],["Inimene",70,"🧍"],["Labrador",30,"🐕"],["Kass",4.5,"🐱"],
+    ["Jääkaru",450,"🐻‍❄️"],["Hirv",200,"🦌"],["Lõvi",190,"🦁"],["Siga",100,"🐷"],["Inimene",70,"🧍"],
+    ["Lammas",60,"🐑"],["Kits",45,"🐐"],["Labrador",30,"🐕"],["Kass",4.5,"🐱"],["Jänes",2.5,"🐰"],
     ["Kana",2,"🐔"],["Õun",0.18,"🍎"]
   ]},
   { q:"Kumb leiutati varem?", cat:"Leiutised", unit:"aasta", dir:-1, items:[
@@ -204,7 +206,7 @@ const els = { q:$("question"), cat:$("cat"), streak:$("streak"), lives:$("lives"
   valueA:$("valueA"), valueB:$("valueB"), start:$("startOverlay"), end:$("endOverlay"),
   finalScore:$("finalScore"), finalText:$("finalText"), bestText:$("bestText") };
 
-let streak=0, lives=3, best=+(localStorage.getItem("kumb-best")||0), current=null, locked=true;
+let streak=0, lives=3, best=+(localStorage.getItem("kumb-best")||0), bestAtStart=best, current=null, locked=true;
 let timerId=null, timeLeft=0, roundTime=7000, lastPair="";
 els.best.textContent = best;
 
@@ -212,21 +214,25 @@ const fmt = n => n.toLocaleString("et-EE",{maximumFractionDigits:2});
 const rnd = a => a[Math.floor(Math.random()*a.length)];
 
 function pickPair(){
-  for(let tries=0; tries<40; tries++){
+  /* Valime paare, mille väärtused on üksteisele lähedal — liiga suure vahega paarid
+     (nt inimene vs õun) on igavad. Seeria kasvades lähevad paarid järjest napimaks. */
+  const maxRatio = streak < 3 ? 3.0 : streak < 7 ? 2.2 : streak < 12 ? 1.7 : 1.45;
+  const minRatio = streak < 3 ? 1.12 : 1.03;
+  let fallback = null;
+  for(let tries=0; tries<120; tries++){
     const c = rnd(CATS);
     const a = rnd(c.items); let b = rnd(c.items);
     if(a===b) continue;
     const key = c.cat+a[0]+b[0];
     if(key===lastPair) continue;
     const ratio = Math.max(a[1],b[1]) / Math.max(Math.min(a[1],b[1]), 0.0001);
-    /* Alguses lihtsamad paarid, seeria kasvades lähemad */
-    const minRatio = streak < 4 ? 1.35 : streak < 9 ? 1.15 : 1.03;
-    if(ratio < minRatio && tries < 25) continue;
-    lastPair = key;
     const flip = Math.random() < 0.5;
-    return { c, top: flip?b:a, bottom: flip?a:b };
+    const pair = { c, top: flip?b:a, bottom: flip?a:b };
+    if(ratio >= minRatio && ratio <= maxRatio){ lastPair = key; return pair; }
+    if(!fallback && ratio <= 6) fallback = pair;
   }
-  const c = CATS[0]; return { c, top:c.items[0], bottom:c.items[1] };
+  if(fallback){ lastPair = fallback.c.cat+fallback.top[0]+fallback.bottom[0]; return fallback; }
+  const c = CATS[0]; return { c, top:c.items[5], bottom:c.items[6] };
 }
 
 function winnerOf(p){
@@ -240,7 +246,8 @@ function setCard(which, item, c){
   const n = which==="top" ? els.nameA : els.nameB;
   const v = which==="top" ? els.valueA : els.valueB;
   e.textContent = item[2]; n.textContent = item[0];
-  v.textContent = c.unit==="aasta" ? item[1] + ". aasta" : fmt(item[1]) + " " + c.unit;
+  v.textContent = "";
+  v.dataset.val = c.unit==="aasta" ? item[1] + ". aasta" : fmt(item[1]) + " " + c.unit;
 }
 
 function newRound(){
@@ -252,7 +259,7 @@ function newRound(){
   setCard("bottom", current.bottom, current.c);
   els.cardA.className = "card"; els.cardB.className = "card";
   els.fact.textContent = "Puuduta seda, mis on suurem!";
-  roundTime = Math.max(3200, 7000 - streak*220);
+  roundTime = Math.max(3500, 7000 - streak*150);
   startTimer();
 }
 
@@ -294,6 +301,8 @@ function answer(choice){
   const win = winnerOf(current);
   const winCard = win==="top" ? els.cardA : els.cardB;
   const loseCard = win==="top" ? els.cardB : els.cardA;
+  els.valueA.textContent = els.valueA.dataset.val || "";
+  els.valueB.textContent = els.valueB.dataset.val || "";
   els.cardA.classList.add("revealed"); els.cardB.classList.add("revealed");
   winCard.classList.add("correct"); loseCard.classList.add("dim");
   const c = current.c;
@@ -320,12 +329,12 @@ function answer(choice){
 function gameOver(){
   els.finalScore.textContent = streak;
   els.finalText.textContent = streak===1 ? "õige vastus järjest" : "õiget vastust järjest";
-  els.bestText.textContent = "Sinu rekord: " + best + (streak>=best && streak>0 ? " — uus rekord! 🎉" : "");
+  els.bestText.textContent = "Sinu rekord: " + best + (streak>bestAtStart ? " — uus rekord! 🎉" : "");
   els.end.classList.remove("hidden");
 }
 
 function startGame(){
-  streak=0; lives=3; lastPair="";
+  streak=0; lives=3; lastPair=""; bestAtStart=best;
   updateHud();
   els.start.classList.add("hidden");
   els.end.classList.add("hidden");
